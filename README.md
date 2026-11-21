@@ -148,6 +148,7 @@ Add `--no-fetch` to reuse the crash file you already downloaded, or `--no-peers`
 - Yearly charts start in 2016. Earlier records in DC's crash file are incomplete and code serious injuries differently, so they can't be compared with later years. Police death counts for 2016 and 2017 run above DC's official totals, so death averages use 2019 to 2025.
 - Police records can miss someone who dies days after a crash, so death counts may run slightly below DC's official totals.
 - Busy commuter roads raise an area's counts no matter what residents do. The per vehicle mile view helps separate road risk from traffic volume.
+- Per vehicle mile figures use DDOT's 2025 traffic counts for every year, including the yearly charts back to 2016. For the grades (2023 to 2025 crashes) this is a close approximation, since 2023 traffic on the same streets was about 8% below 2025. Earlier years are rougher, especially 2020 and 2021, when pandemic traffic was lower, so those years look safer per vehicle mile than they were. DDOT's files for most earlier years cover a different set of streets (many with no count), so they can't simply be swapped in.
 - The city grade uses federal fatality data, which runs about two years behind.
 - Grades show where harm happens, not why.
 
