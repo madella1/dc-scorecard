@@ -5,6 +5,7 @@ from shapely.ops import unary_union
 
 CSV, GEO, OUT, TRAFFIC = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 FC = sys.argv[5] if len(sys.argv) > 5 else None
+TRAFFIC_DIR = sys.argv[6] if len(sys.argv) > 6 else None  # optional folder of Traffic_Volume_-_{YEAR}.geojson, one per year
 # freeways (FHWA class 1 Interstate, 2 Other Freeway and Expressway) are left out of the per-vehicle-mile measure
 FWB = []
 if FC:
@@ -101,22 +102,65 @@ with open(CSV, encoding='utf-8-sig') as fh:
             if y in (2025, 2026): ytd_rows.append((o, dt, w, (maj + fat) * w, ped * w, bike * w))
 
 # annual vehicle miles on counted roads, by district (pieces of each segment assigned by midpoint)
-vmt = collections.Counter()
-fw_vmt = 0.0; road_mi = 0.0
 KX = math.cos(LAT0) * 69.172
-for f in segs:
-    cs = f['geometry']['coordinates']; aadt = f['properties']['AADT']; rt = f['properties']['ROUTEID']
-    for (x1, y1, *_), (x2, y2, *_) in zip(cs, cs[1:]):
-        L = math.hypot((x2 - x1) * KX, (y2 - y1) * 68.99)
-        if L == 0: continue
-        n = max(1, math.ceil(L / 0.01))
-        for i in range(n):
-            t = (i + 0.5) / n; pt = Point(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
-            if on_freeway(rt, pt, 0.0003): fw_vmt += aadt * (L / n) * 365; continue
-            road_mi += L / n
-            own = owners(pt)
-            for o in own: vmt[o] += aadt * (L / n) * 365 / len(own)
+def vehicle_miles(segments):
+    vm = collections.Counter(); fw = 0.0; mi = 0.0
+    for f in segments:
+        g = f['geometry']; aadt = f['properties']['AADT']; rt = f['properties']['ROUTEID']
+        parts = g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']]  # some older years have multi-part lines
+        for (x1, y1, *_), (x2, y2, *_) in (pair for cs in parts for pair in zip(cs, cs[1:])):
+            L = math.hypot((x2 - x1) * KX, (y2 - y1) * 68.99)
+            if L == 0: continue
+            n = max(1, math.ceil(L / 0.01))
+            for i in range(n):
+                t = (i + 0.5) / n; pt = Point(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+                if on_freeway(rt, pt, 0.0003): fw += aadt * (L / n) * 365; continue
+                mi += L / n
+                own = owners(pt)
+                for o in own: vm[o] += aadt * (L / n) * 365 / len(own)
+    return vm, fw, mi
+def drop_overlaps(segments):
+    """Where records on the same route cover the same stretch (more than half of a record's length) with different
+    traffic, keep the lower value. DDOT's 2025 file, for example, labels records from about 15 freeway ramps as
+    1st St NW, stacking values up to 212,884 vehicles a day on that street; the lowest matches its earlier counts."""
+    by = collections.defaultdict(list)
+    for f in segments:
+        p = f['properties']; by[p['ROUTEID']].append((min(p['FROMMEASURE'], p['TOMEASURE']), max(p['FROMMEASURE'], p['TOMEASURE']), p['AADT'], id(f)))
+    drop = set()
+    for iv in by.values():
+        if len(iv) < 2: continue
+        iv.sort()
+        for i, (a, b, v, k) in enumerate(iv):
+            for a2, b2, v2, k2 in iv:
+                if a2 >= b: break
+                if k2 == k: continue
+                if (v2 < v or (v2 == v and k2 < k)) and min(b, b2) - max(a, a2) > 0.5 * (b - a): drop.add(k); break
+    kept = [f for f in segments if id(f) not in drop]
+    if drop: print('  overlapping records dropped', len(drop), 'of', len(segments))
+    return kept
+vmt, fw_vmt, road_mi = vehicle_miles(drop_overlaps(segs))  # the latest year's counts (TRAFFIC)
 print('annual VMT (billions) non-freeway', round(sum(vmt.values()) / 1e9, 3), 'freeway', round(fw_vmt / 1e9, 3), 'road miles', round(road_mi), 'freeway crashes', dict(fw_crashes))
+
+# vehicle miles for each year, from that year's DDOT file when TRAFFIC_DIR has it. DDOT's files for some years also list
+# blocks with no count (blank AADT); those are left out, so every year covers about the same counted streets.
+# Years before the earliest usable file use the earliest one, and years after the latest use TRAFFIC.
+FIRST_TRAFFIC_YEAR = 2018  # DDOT's 2016 and 2017 files give values for many more side streets, so they aren't comparable
+vmt_yr = {}
+if TRAFFIC_DIR:
+    import os
+    for y in range(FIRST_TRAFFIC_YEAR, max(YEARS) + 1):
+        fn = os.path.join(TRAFFIC_DIR, f'Traffic_Volume_-_{y}.geojson')
+        if not os.path.exists(fn): continue
+        t = [f for f in json.load(open(fn))['features'] if f['geometry'] and f['properties'].get('AADT')]
+        k = collections.Counter(json.dumps(f['geometry']['coordinates']) for f in t)
+        v, _, m = vehicle_miles(drop_overlaps([f for f in t if k[json.dumps(f['geometry']['coordinates'])] == 1]))
+        vmt_yr[y] = v
+        print('traffic', y, 'VMT (billions)', round(sum(v.values()) / 1e9, 3), 'road miles', round(m))
+have = sorted(vmt_yr)
+for y in YEARS:
+    if y not in vmt_yr:
+        vmt_yr[y] = vmt_yr[have[0]] if have and y < have[0] else (vmt_yr[have[-1]] if have and y > have[-1] else vmt)
+print('traffic file used for each year', {y: next((h for h in have if vmt_yr[y] is vmt_yr[h]), 'latest') for y in YEARS})
 
 # YTD comparison: Jan 1 - maxdate (month/day) in 2026 vs same window 2025
 cut25 = maxdate.replace(year=2025)
@@ -138,7 +182,7 @@ def summarize(a, area):
 smd_out = {}
 for s in smds:
     o = summarize(agg[s['id']], sqmi(s['geom']))
-    o.update(anc=s['anc'], rep=s['rep'], ytd=ytd[s['id']], vmt=vmt[s['id']])
+    o.update(anc=s['anc'], rep=s['rep'], ytd=ytd[s['id']], vmt=vmt[s['id']], traffic_yr={str(y): vmt_yr[y][s['id']] for y in YEARS})
     smd_out[s['id']] = o
 
 anc_ids = sorted({s['anc'] for s in smds})
@@ -154,7 +198,8 @@ for aid in anc_ids:
     yy = {'c26':0,'c25':0,'k26':0,'k25':0}
     for s in members:
         for k in yy: yy[k] += ytd[s['id']][k]
-    o.update(smds=sorted(s['id'] for s in members), ytd=yy, vmt=sum(vmt[s['id']] for s in members))
+    o.update(smds=sorted(s['id'] for s in members), ytd=yy, vmt=sum(vmt[s['id']] for s in members),
+             traffic_yr={str(y): sum(vmt_yr[y][s['id']] for s in members) for y in YEARS})
     anc_out[aid] = o
 
 # ranks (1 = highest value = most crashes)

@@ -88,18 +88,21 @@ def row(rec, key, keyval, extra, ndist):
     r['vehicle_miles_millions'] = round(rec['vmt'] / 1e6, 1)
     base_c = sum(rec['crashes_yr'][str(y)] for y in BASE); cnt_c = sum(rec['crashes_on_yr'][str(y)] for y in BASE)
     r['counted_road_share_pct'] = int(round(cnt_c / base_c * 100)) if base_c else ''
+    vm_base = sum(rec['traffic_yr'][str(y)] for y in BASE) / 3  # each year's crashes over that year's traffic
     for m in MET:
         avg = rec[m]; avg_c = sum(rec[m + '_c_yr'][str(y)] for y in BASE) / 3
         r[m] = val(m, avg, '')
         r[m + '_per_district'] = val(m, avg / ndist, '_per_district')
         r[m + '_per_sqmi'] = val(m, avg / rec['area'], '_per_sqmi')
-        r[m + '_per_100m_vmt'] = val(m, avg_c / (rec['vmt'] / 1e8), '_per_100m_vmt') if rec['vmt'] >= VMT_MIN else ''
+        r[m + '_per_100m_vmt'] = val(m, avg_c / (vm_base / 1e8), '_per_100m_vmt') if rec['vmt'] >= VMT_MIN and vm_base else ''
     for m in MET:
         for y in YEARS:
             r[f'{m}_{y}'] = rd2(rec[m + '_yr'][y])
     for m in MET:  # counted-street crashes by year (boundary roads split), for per-vehicle-mile rates in any window
         for y in YEARS:
             r[f'{m}_c_{y}'] = round(rec[m + '_c_yr'][y], 2)
+    for y in YEARS:  # vehicle miles on counted streets each year (millions), the per-vehicle-mile denominator
+        r[f'vmt_{y}'] = round(rec['traffic_yr'][y] / 1e6, 2)
     yt = rec['ytd']
     r['crashes_2026_ytd'] = rd2(yt['c26']); r['crashes_2025_same_period'] = rd2(yt['c25']); r['crashes_ytd_change_pct'] = pct(yt['c26'], yt['c25'])
     r['ksi_2026_ytd'] = rd2(yt['k26']); r['ksi_2025_same_period'] = rd2(yt['k25'])
@@ -137,10 +140,11 @@ def add_deaths(r, rec, ndist):
     for y in YEARS: r[f'deaths_c_{y}'] = round(rec['fatal_c_yr'][y], 2)
     r['deaths_since_2019'] = rd2(sum(rec['fatal_yr'][y] for y in YEARS if int(y) >= 2019))  # tiles and averages stay on 2019 on
     avg = sum(rec['fatal_yr'][y] for y in FULL) / len(FULL); avg_c = sum(rec['fatal_c_yr'][y] for y in FULL) / len(FULL)
+    vm_full = sum(rec['traffic_yr'][y] for y in FULL) / len(FULL)
     r['deaths_avg'] = round(avg, 2)
     r['deaths_avg_per_district'] = round(avg / ndist, 3)
     r['deaths_avg_per_sqmi'] = round(avg / rec['area'], 3)
-    r['deaths_avg_per_100m_vmt'] = round(avg_c / (rec['vmt'] / 1e8), 2) if rec['vmt'] >= VMT_MIN else ''
+    r['deaths_avg_per_100m_vmt'] = round(avg_c / (vm_full / 1e8), 2) if rec['vmt'] >= VMT_MIN and vm_full else ''
 for r, (w, ids) in zip(ward_rows, sorted(ward_ids.items())): add_deaths(r, aggr(ids), len(ids))
 for f in ('deaths_since_2019', 'deaths_avg', 'deaths_avg_per_district', 'deaths_avg_per_sqmi', 'deaths_avg_per_100m_vmt'):
     for r in ward_rows: r[f + '_rank'] = '' if r[f] == '' else 1 + sum(o[f] != '' and o[f] > r[f] for o in ward_rows)  # ties share a rank

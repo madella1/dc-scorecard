@@ -14,7 +14,9 @@ mu = {'ksi': F(city, 'ksi') / DC_N, 'vru': (F(city, 'ped') + F(city, 'bike')) / 
 def obs(r):
     """3-year counts and exposures for the three standing measures"""
     o = {'ksi': (F(r, 'ksi') * 3, N(r) * 3), 'vru': ((F(r, 'ped') + F(r, 'bike')) * 3, N(r) * 3)}
-    rate, vm = F(r, 'crashes_per_100m_vmt'), F(r, 'vehicle_miles_millions')
+    # exposure is the 2023-2025 vehicle miles (each year's own traffic); older data files only have the latest year
+    vm = sum(F(r, f'vmt_{y}') or 0 for y in (2023, 2024, 2025)) / 3 if r.get('vmt_2025') not in (None, '') else F(r, 'vehicle_miles_millions')
+    rate = F(r, 'crashes_per_100m_vmt')
     if rate is not None and vm:
         e = vm / 100 * 3; o['vmt'] = (rate * e, e)
     return o

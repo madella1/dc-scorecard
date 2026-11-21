@@ -483,13 +483,14 @@
 
         <section class="ab-section" id="ab-traffic">
           <h2>Traffic and Vehicle Miles</h2>
-          <p>DDOT's 2025 traffic counts give average daily traffic for about <b data-source="citywide" data-row="0" data-field="traffic_road_miles">—</b> miles of DC's busier streets, adding up to <b data-source="citywide" data-row="0" data-field="vehicle_miles_billions">—</b> billion vehicle miles a year. Each road segment's traffic is multiplied by its length inside each district.</p>
+          <p>DDOT's traffic counts give average daily traffic for about <b data-source="citywide" data-row="0" data-field="traffic_road_miles">—</b> miles of DC's busier streets, adding up to <b data-source="citywide" data-row="0" data-field="vehicle_miles_billions">—</b> billion vehicle miles in 2025. Each road segment's traffic is multiplied by its length inside each district, and each year's crashes are compared with that year's traffic.</p>
           <ul>
             <li><b>Freeways are left out entirely.</b> Roads DDOT classifies as Interstate or Other Freeway and Expressway (I-295, I-395, the Whitehurst Freeway, the Suitland Parkway) carry <b data-source="citywide" data-row="0" data-field="freeway_vehicle_miles_billions">—</b> billion vehicle miles a year but have only about <b data-source="citywide" data-row="0" data-field="freeway_crashes">—</b> crashes a year. Leaving them in made any area with a freeway look far safer than its streets are. Freeway crashes still count in every other measure, because people get hurt there.</li>
             <li><b>Which crashes count.</b> A crash counts as on a counted street if it is recorded on that route or lies within about 30 yards of it. Citywide, <b data-source="citywide" data-row="0" data-field="counted_road_share_pct">—</b>% of crashes happen on counted streets; each scorecard shows its own share under Traffic context.</li>
             <li><b>Boundary roads.</b> Many district lines run down the middle of busy roads like Georgia Avenue. Crashes and traffic on a boundary road are split evenly between the districts on each side.</li>
             <li><b>Minimum traffic.</b> Districts with under 2 million vehicle miles a year on counted streets get no rate, since a handful of crashes would swing it wildly. <b data-source="citywide" data-row="0" data-field="smd_with_traffic_rate">—</b> of <b data-source="citywide" data-row="0" data-field="smd_count">—</b> districts have a rate; every ward and ANC does.</li>
-            <li><b>One year of counts.</b> Every per-vehicle-mile figure uses the 2025 counts, including the yearly charts back to 2016. For the grades, which use 2023 to 2025 crashes, this is a close approximation: on the same streets, 2023 traffic was about 8% below 2025. Earlier years are rougher. In 2020 and 2021 traffic fell during the pandemic, so those years look safer per vehicle mile than they were. DDOT's files for most earlier years cover a different set of streets, so they can't simply be swapped in.</li>
+            <li><b>Each year's own counts.</b> Crashes in 2018 to 2025 are divided by DDOT's traffic for the same year, so the drop in traffic during the pandemic is accounted for. DDOT's files for 2016 and 2017 give values for many more side streets and can't be compared, so those years use 2018 traffic. 2026 uses 2025 traffic until DDOT publishes 2026. Some files also list side streets with no count; those are left out, so every year covers about the same 410 to 450 miles of counted streets. DDOT recounts each street about every three years and carries the last count forward in between, so year-to-year changes in traffic show up gradually.</li>
+            <li><b>Overlapping records.</b> Where a DDOT file lists two or more traffic values for the same stretch of the same street, the lower one is used. In the 2025 file, records from about 15 freeway ramps are labeled as 1st Street NW, with values up to 212,884 vehicles a day; using the lowest value restores that street's earlier counts.</li>
           </ul>
         </section>
 
@@ -523,7 +524,7 @@
             <li><b>Crashes in DC</b> (Metropolitan Police Department crash reports), DC Open Data, opendata.dc.gov.</li>
             <li><b>Single Member District 2023</b> boundaries, DC Open Data.</li>
             <li><b>Ward 2022</b> boundaries, DC Open Data.</li>
-            <li><b>Traffic Volume 2025</b> (average annual daily traffic), DDOT via DC Open Data.</li>
+            <li><b>Traffic Volume 2018 to 2025</b> (average annual daily traffic), DDOT via DC Open Data.</li>
             <li><b>Roadway Functional Classification</b> (FHWA road classes), DDOT via DC Open Data, last updated November 2022. Used to remove freeways from the vehicle-mile measure and for the major roads overlay.</li>
             <li><b>Fatality Analysis Reporting System (FARS)</b>, 2018 to 2024 national files, National Highway Traffic Safety Administration. Used for the city grade.</li>
             <li><b>City and Town Population Totals</b>, 2010 to 2020 and 2020 to 2025, US Census Bureau. Used for deaths per resident and to pick peer cities.</li>
@@ -561,13 +562,15 @@
   const rowsOf = (id) => { const d = dash.data(id); if (d.status !== 'ok') return null; if (['smd', 'anc', 'ward', 'city'].includes(id)) addWindows(d.data, id); return d.data; };
   /* Three-year windows other than the default are computed here from the yearly columns, with ranks. */
   const WINS = ['2022', '2021', '2020', '2019'];
+  /* vehicle miles (millions) on counted streets in a given year; older data files only have the latest year */
+  const vmYear = (r, y) => { const v = r['vmt_' + y]; return v === '' || v == null ? +r.vehicle_miles_millions : +v; };
   function addWindows(rows, level) {
     if (rows.__win) return; rows.__win = true;
     const sufs = ['', '_per_district', '_per_sqmi', '_per_100m_vmt'];
     rows.forEach((r) => {
-      const nd = level === 'smd' ? 1 : +r.smd_count, area = +r.area_sqmi, vm = +r.vehicle_miles_millions;
+      const nd = level === 'smd' ? 1 : +r.smd_count, area = +r.area_sqmi;
       WINS.forEach((w) => {
-        const ys = [+w, +w + 1, +w + 2];
+        const ys = [+w, +w + 1, +w + 2], vm = d3.mean(ys, (y) => vmYear(r, y));  // each year's crashes over that year's traffic
         ['crashes', 'ksi', 'ped', 'bike'].forEach((m) => {
           const tot = d3.mean(ys, (y) => +r[m + '_' + y]);
           const totc = d3.mean(ys, (y) => +r[m + '_c_' + y]);
@@ -968,7 +971,7 @@
       const c = num(row[m + '_' + y]);
       if (M === 'district') return c / nd;
       if (M === 'sqmi') return +row.area_sqmi ? c / +row.area_sqmi : null;
-      if (M === 'vmt') { const cc = row[m + '_c_' + y]; return cc === '' || cc == null || !+row.vehicle_miles_millions || row[m + '_per_100m_vmt'] === '' ? null : num(cc) / (+row.vehicle_miles_millions / 100); }
+      if (M === 'vmt') { const cc = row[m + '_c_' + y], vm = vmYear(row, y); return cc === '' || cc == null || !vm || row[m + '_per_100m_vmt'] === '' ? null : num(cc) / (vm / 100); }
       return c;
     };
     let data, lineName = null, barName = S.level === 'city' ? 'All of DC' : LV[S.level].tip + S.sel[S.level], title = LABEL[m] + ' by year', unit = UNIT[m], federal = false;

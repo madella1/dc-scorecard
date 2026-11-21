@@ -5,6 +5,7 @@ Raw downloads live in a work folder OUTSIDE the repo (default: dc-scorecard-work
   geo/Ward_-_2022.geojson                     DC Open Data
   geo/Traffic_Volume_-_2025.geojson           DC Open Data (DDOT)
   geo/Roadway_Functional_Classification.geojson  DC Open Data (DDOT)
+  geo/traffic/Traffic_Volume_-_{2018..2025}.geojson  DDOT traffic for each year (optional; without it every year uses 2025)
   fars/FARS{2018..2024}NationalCSV.zip        NHTSA FARS
   census/SUB-EST2020_ALL.csv, census/sub-est2025.csv   US Census Bureau
   dl/Crashes_in_DC.csv                        downloaded by fetch_crashes.py (step 1)
@@ -42,7 +43,7 @@ if missing: raise SystemExit('Missing input files:\n  ' + '\n  '.join(missing))
 steps = []
 if not NO_FETCH: steps.append(('fetch_crashes.py', [CSV]))
 steps += [('smd_ward.py', [SMD, WARD, P('out', 'smd_ward.json')]),
-          ('process.py', [CSV, SMD, P('out', 'data.json'), TRAFFIC, FC]),
+          ('process.py', [CSV, SMD, P('out', 'data.json'), TRAFFIC, FC] + ([P('geo', 'traffic')] if os.path.isdir(P('geo', 'traffic')) else [])),
           ('trend.py', [CSV, SMD, P('out', 'trend.json')]),
           ('build.py', [WORK, SMD, FC])]
 if not NO_PEERS: steps.append(('peers.py', [WORK]))
