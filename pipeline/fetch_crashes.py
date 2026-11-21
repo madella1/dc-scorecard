@@ -2,7 +2,7 @@
 usage: fetch_crashes.py OUT_CSV"""
 import csv, json, ssl, sys, time, urllib.request, urllib.parse, datetime
 B = 'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Public_Safety_WebMercator/MapServer/24'
-ctx = ssl.create_default_context(cafile='/root/.ccr/ca-bundle.crt')
+ctx = ssl.create_default_context()  # uses the computer's own trusted certificates
 def get(params, tries=8):
     url = B + '/query?' + urllib.parse.urlencode(params)
     for i in range(tries):
@@ -19,9 +19,11 @@ def get(params, tries=8):
 ids = sorted(get({'where': '1=1', 'returnIdsOnly': 'true', 'f': 'json'})['objectIds'])
 print('records', len(ids), flush=True)
 DATES = {'REPORTDATE', 'FROMDATE', 'TODATE', 'LASTUPDATEDATE'}
+EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
 def fmt(k, v):
     if v is None: return ''
-    if k in DATES: return datetime.datetime.fromtimestamp(v / 1000, datetime.timezone.utc).strftime('%Y/%m/%d %H:%M:%S+00')
+    # counted from 1970 directly, since Windows can't convert typo dates before 1970 the usual way
+    if k in DATES: return (EPOCH + datetime.timedelta(milliseconds=v)).strftime('%Y/%m/%d %H:%M:%S+00')
     return v
 cols = None; n = 0
 with open(sys.argv[1], 'w', newline='') as fh:

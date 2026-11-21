@@ -74,7 +74,7 @@ The full method, with its limits, is on the site's **About this scorecard** tab.
 | City populations, 2018 to 2025 | [City and Town Population Totals](https://www.census.gov/data/datasets/time-series/demo/popest/2020s-total-cities-and-towns.html), US Census Bureau |
 | Method check for the city grade | Schneider, Barbee, Nelson and Gu, "[Examining a Lost Decade for Traffic Safety in Large US Cities](https://findingspress.org/article/155976-examining-a-lost-decade-for-traffic-safety-in-large-us-cities)," *Findings* (2026). Rebuilt with the same method, the 2018 to 2022 city rates match the study's to within 0.1 deaths per 100,000 on average. |
 
-Crash data was downloaded from DC's map server on November 18, 2026, and runs through November 16, 2026.
+Crash data was downloaded from DC's map server on November 21, 2026, and runs through November 19, 2026.
 
 ---
 
@@ -118,19 +118,26 @@ Then visit http://localhost:8000.
 
 ### Rebuilding the data
 
-The scripts in `pipeline/` run in this order. They need Python 3 with the `shapely` package.
+The scripts in `pipeline/` need Python 3 with the `shapely` package (`pip install shapely`). Source downloads go in a work folder outside the repository (by default `dc-scorecard-work` in your home folder). The first lines of `run_pipeline.py` list the files it expects and where each comes from. Then one command runs every step:
+
+```
+python pipeline/run_pipeline.py
+```
+
+Add `--no-fetch` to reuse the crash file you already downloaded, or `--no-peers` to skip the peer-city step. The steps run in this order:
 
 | Script | What it does |
 |---|---|
 | `fetch_crashes.py` | Downloads the full Crashes in DC table from DC's map server, in the same format as the Open Data CSV |
+| `smd_ward.py` | Matches each single-member district to its ward, using the 2022 ward boundaries |
 | `process.py` | Places each crash in its district and computes traffic volume per district |
-| `build.py` | Builds the ward, ANC, district and city tables, and the map outlines |
 | `trend.py` | Counts crashes in the last two years and the two years before, for the plus or minus |
+| `build.py` | Builds the ward, ANC, district and city tables, and the map outlines |
 | `peers.py` | Builds peer-city death rates from FARS and Census population files |
 | `grade.py` | Computes the letter grades, including the city grade |
-| `build_site.py` | Assembles the website folder |
+| `publish_data.py` | Copies the new data into `data/traffic-safety/` and updates the data dates on the site |
 
-The scripts were written for this project's own runs, so file paths may need adjusting. Each script's first lines explain its inputs.
+`build_site.py` is the older script that first assembled the whole site. The pages are now edited directly, so it is kept only for reference and is not part of a data refresh.
 
 ---
 
