@@ -58,6 +58,10 @@ def letter(s, t):
     return next(l for c, l in CUT if s <= c), ('+' if t <= 1 - SIGN else ('-' if t >= 1 + SIGN else ''))
 
 ORDER = 'ABCDF'
+# areas with property crime at least this many times the DC rate per district get a note on the page: that much
+# theft usually means stores, offices, hotels or nightlife drawing many visitors, while grades count crime against
+# residents. The note explains the grade; it does not change it.
+VISITOR_CUT = 4
 def grade_rows(rows, W):
     out = []
     for r in rows:
@@ -74,7 +78,7 @@ for name, W in [('chosen ' + ' / '.join(f'{k} {round(v * 100)}' for k, v in WEIG
         L, S = spread(grade_rows(rows, W)); print(f'  {lvl:5}', L, S)
 
 # write the chosen grades into the tables
-GCOLS = ['grade', 'grade_letter', 'grade_sign', 'grade_sort', 'harm_vs_dc'] + [m + '_vs_dc' for m in WEIGHTS] + ['trend_vs_dc_pct']
+GCOLS = ['grade', 'grade_letter', 'grade_sign', 'grade_sort', 'harm_vs_dc'] + [m + '_vs_dc' for m in WEIGHTS] + ['trend_vs_dc_pct', 'visitor_note']
 for fn, rows, key in (('dc-crime-by-smd.csv', smd, 'smd'), ('dc-crime-by-anc.csv', anc, 'anc'), ('dc-crime-by-ward.csv', ward, 'ward')):
     res = grade_rows(rows, WEIGHTS)
     for r, o in zip(rows, res):
@@ -82,9 +86,11 @@ for fn, rows, key in (('dc-crime-by-smd.csv', smd, 'smd'), ('dc-crime-by-anc.csv
                   'grade_sort': ORDER.index(o['letter']) * 3 + {'+': 0, '': 1, '-': 2}[o['sign']],
                   'harm_vs_dc': round(o['standing'], 2), 'trend_vs_dc_pct': round((o['trend'] - 1) * 100)})
         r.update({m + '_vs_dc': round(o['parts'][m], 2) for m in WEIGHTS})
+        r['visitor_note'] = 1 if o['parts']['property'] >= VISITOR_CUT else 0
     head = [key] + GCOLS[:2] + [c for c in rows[0] if c not in GCOLS and c != key] + GCOLS[2:]
     with open(P(fn), 'w', newline='') as fh:
         w = csv.DictWriter(fh, head); w.writeheader(); w.writerows(rows)
+    print(f'{key} visitor note:', [r[key] for r in rows if r['visitor_note']])
     if key == 'ward': print('\nwards', [(r['ward'], r['grade'], r['harm_vs_dc'], r['trend_vs_dc_pct']) for r in rows])
 city.update({'violent_2y_change_pct': round((g_v - 1) * 100), 'all_2y_change_pct': round((g_all - 1) * 100)})
 with open(P('dc-crime-city.csv'), 'w', newline='') as fh:

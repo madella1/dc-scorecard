@@ -208,7 +208,7 @@ Public safety:
 - MPD places each incident at the middle of its block. An incident within about 20 yards of a district line is split between the districts on each side, so some counts are fractions.
 - Incidents are counted by report date. Homicide counts can differ from MPD's official yearly totals (for example, 257 in this data for 2023, against an official 274).
 - In 2025, how MPD classified some incidents became the subject of public reports and official reviews. The scorecard uses MPD's published data as it is; if recording changed, part of the recent drop in violent crime could reflect recording rather than fewer crimes.
-- Per district counts crime against residents, so downtown, nightlife and shopping areas with many visitors rank high.
+- Per district counts crime against residents, so downtown, nightlife and shopping areas with many visitors rank high. Areas whose property crime is at least 4 times the DC rate per district (`visitor_note` = 1 in the data files) show a note on their scorecard saying so. The note does not change the grade.
 
 ---
 
