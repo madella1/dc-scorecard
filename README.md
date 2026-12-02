@@ -6,7 +6,7 @@ DC Scorecard grades the District of Columbia and each of its 8 wards, 46 Advisor
 
 **Live site:** https://dcscorecard.org
 
-The first scorecard covers **traffic safety**. Others are planned: public safety, city services (311), affordability, growth, land use, fiscal health and, eventually, resident satisfaction.
+Two scorecards are live: **traffic safety** and **public safety**. Others are planned: city services (311), affordability, growth, land use, fiscal health and, eventually, resident satisfaction.
 
 DC Scorecard is an independent, nonpartisan volunteer project. It is not affiliated with the DC government.
 
@@ -63,6 +63,36 @@ The full method, with its limits, is on the site's **About this scorecard** tab.
 
 ---
 
+## The public safety scorecard
+
+For every area, the scorecard shows:
+
+- **A safety grade (A to F) with a plus or minus**, built the same way as the traffic grade.
+- **Three measures**, as 2023 to 2025 yearly averages:
+  - violent crime (homicide, sex abuse, assault with a dangerous weapon, robbery)
+  - property crime (burglary, motor vehicle theft, theft from a vehicle, other theft, arson)
+  - crimes involving a gun
+- **Homicides**, for wards and the city only. There are too few to compare smaller areas fairly.
+- **Three ways to compare:** per district (effectively per resident), in total, and per square mile.
+- **Trends since 2016**, plus 2026 so far compared with the same months of 2025.
+
+### How the grades work
+
+The letter uses the same fixed cutoffs as the traffic scorecard (A is half the DC rate or less, F is more than twice the DC rate). Crime combines two measures:
+
+| Measure | Weight |
+|---|---|
+| Violent crime per district | 80% |
+| Property crime per district | 20% |
+
+Violent crime counts most because it does the most harm to people, and because property crime piles up where people shop and go out rather than where they live. Areas with only a few crimes are pulled partway toward the DC average.
+
+The **plus or minus** compares all reported crimes and violent crimes in the latest 24 months with the 24 months before, against DC's own change, using the same fixed 8% line as the traffic scorecard.
+
+DC as a whole has no public safety letter yet. A city grade comparing DC with US cities of similar size is planned.
+
+---
+
 ## Data sources
 
 | Data | Source |
@@ -74,9 +104,12 @@ The full method, with its limits, is on the site's **About this scorecard** tab.
 | Roadway Functional Classification | DDOT via DC Open Data |
 | Traffic deaths in every US city, 2018 to 2024 | [Fatality Analysis Reporting System (FARS)](https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars), National Highway Traffic Safety Administration |
 | City populations, 2018 to 2025 | [City and Town Population Totals](https://www.census.gov/data/datasets/time-series/demo/popest/2020s-total-cities-and-towns.html), US Census Bureau |
+| Crime Incidents, 2016 to 2026 (Metropolitan Police Department) | DC Open Data |
 | Method check for the city grade | Schneider, Barbee, Nelson and Gu, "[Examining a Lost Decade for Traffic Safety in Large US Cities](https://findingspress.org/article/155976-examining-a-lost-decade-for-traffic-safety-in-large-us-cities)," *Findings* (2026). Rebuilt with the same method, the 2018 to 2022 city rates match the study's to within 0.1 deaths per 100,000 on average. |
 
 Crash data was downloaded from DC's map server on November 21, 2026, and runs through November 19, 2026.
+
+Crime data was downloaded from DC's map server on December 2, 2026, and runs through November 30, 2026.
 
 ---
 
@@ -85,10 +118,13 @@ Crash data was downloaded from DC's map server on November 21, 2026, and runs th
 ```
 index.html                 Home page
 traffic-safety/            The traffic safety scorecard
+public-safety/             The public safety scorecard
 about/                     About the project
 assets/                    Styles, fonts (Public Sans), d3 charting library, data loader
-data/traffic-safety/       The scorecard's data as CSV and JSON files, free to download and reuse
+data/traffic-safety/       Each scorecard's data as CSV and JSON files, free to download and reuse
+data/public-safety/
 pipeline/                  Python scripts that turn the source downloads into the data files
+pipeline/public_safety/    The public safety scripts
 ```
 
 The site is plain HTML, CSS and JavaScript, with no build step or server. GitHub Pages serves the files as they are.
@@ -106,7 +142,9 @@ The CSV files in `data/traffic-safety/` hold every number on the site:
 | `dc-peer-cities.csv` | Traffic deaths per 100,000 residents for DC and its peer cities, latest three years and the three before |
 | `dc-peer-years.csv` | Traffic deaths per 100,000 residents each year since 2018, for DC and the typical peer city. Years after the latest federal release are preliminary DC figures from police crash reports (`source` = police) |
 
-Each area file includes grades, measures, ranks and yearly counts. If you use them, please credit DC Open Data and DDOT as the sources and DC Scorecard as the compiler.
+The CSV files in `data/public-safety/` follow the same pattern: `dc-crime-by-smd.csv`, `dc-crime-by-anc.csv`, `dc-crime-by-ward.csv` and `dc-crime-city.csv`, with yearly counts for each of the nine offense types.
+
+Each area file includes grades, measures, ranks and yearly counts. If you use them, please credit DC Open Data and DDOT (traffic) or the Metropolitan Police Department (crime) as the sources and DC Scorecard as the compiler.
 
 ### Viewing the site on your computer
 
@@ -139,6 +177,14 @@ Add `--no-fetch` to reuse the crash file you already downloaded, or `--no-peers`
 | `grade.py` | Computes the letter grades, including the city grade |
 | `publish_data.py` | Copies the new data into `data/traffic-safety/` and updates the data dates on the site |
 
+The public safety scorecard has its own runner, which reuses the district boundaries and map files from the traffic pipeline:
+
+```
+python pipeline/public_safety/run_public_safety.py
+```
+
+It runs `fetch_crime.py` (downloads each year's Crime Incidents), `smd_ward.py`, `process_crime.py` (places each incident in its district and builds the tables), `grade_crime.py` and `publish_crime.py` (copies the results into `data/public-safety/`). It takes the same `--no-fetch` and `--no-publish` options.
+
 `build_site.py` is the older script that first assembled the whole site. The pages are now edited directly, so it is kept only for reference and is not part of a data refresh.
 
 ---
@@ -155,6 +201,14 @@ Add `--no-fetch` to reuse the crash file you already downloaded, or `--no-peers`
 - Where a DDOT file lists more than one traffic value for the same stretch of street, the lower one is used. DDOT's 2025 file labels records from about 15 freeway ramps as 1st Street NW (values up to 212,884 vehicles a day); this rule restores that street's earlier counts.
 - The city grade uses federal fatality data, which runs about two years behind.
 - Grades show where harm happens, not why.
+
+Public safety:
+
+- Only crimes reported to police and recorded in MPD's nine Crime Incidents categories are counted. Simple assault, drug and weapons offenses are not in this data.
+- MPD places each incident at the middle of its block. An incident within about 20 yards of a district line is split between the districts on each side, so some counts are fractions.
+- Incidents are counted by report date. Homicide counts can differ from MPD's official yearly totals (for example, 257 in this data for 2023, against an official 274).
+- In 2025, how MPD classified some incidents became the subject of public reports and official reviews. The scorecard uses MPD's published data as it is; if recording changed, part of the recent drop in violent crime could reflect recording rather than fewer crimes.
+- Per district counts crime against residents, so downtown, nightlife and shopping areas with many visitors rank high.
 
 ---
 
