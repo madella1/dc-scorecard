@@ -285,13 +285,6 @@
         <ul class="cs-grade-parts" id="g-parts"></ul>
       </div>
 
-      <div class="cs-context" id="visitor-note" hidden>
-        <div class="cs-context-text">
-          <span class="cs-context-title">An area with many visitors</span>
-          <span id="visitor-text"></span>
-        </div>
-      </div>
-
       <p class="cs-note" id="p-tiles-note">Yearly averages, 2023 to 2025.</p>
       <div class="cs-tiles" id="tiles">
         <button type="button" class="cs-tile" data-metric="violent" aria-pressed="false">
@@ -449,7 +442,8 @@
           <h3>Fair to small areas</h3>
           <p>Districts with only a few crimes are pulled partway toward the DC average, by about three cases' worth, so one bad year cannot sink a grade. Wards and ANCs have enough cases that this barely matters.</p>
           <h3>Areas with many visitors</h3>
-          <p>Grades count crime against residents, but downtown, nightlife and shopping areas draw many more people than live there. When an area's property crime is at least 4 times the DC rate per district, a sign of stores, offices, hotels or nightlife, its scorecard shows a note saying so. The note does not change the grade. The cutoff is fixed and is checked again each time the data is updated.</p>
+          <p>Grades count crime against residents, about 2,000 in each district, but downtown, nightlife and shopping areas draw many more people than live there. Crimes against all those shoppers, workers and visitors count toward the area's grade, so it can run high even where few people live. The crimes are real; this only explains how the grade is figured.</p>
+          <p>Property crime at least 4 times the DC rate per district is a good sign of an area like this, since theft piles up around stores, offices, hotels and nightlife. In the current data, that applies to <span id="ab-visitors">a few downtown and shopping areas</span>. Keep this in mind when reading their grades.</p>
           <h3>The city as a whole</h3>
           <p>Neighborhood grades compare each area with DC, so DC itself has no letter yet. A city grade comparing DC with US cities of similar size is planned.</p>
         </section>
@@ -470,7 +464,7 @@
             <li><b>Reported crimes only.</b> Crimes not reported to police are not counted, and some kinds of crime are reported more often than others.</li>
             <li><b>How crimes are classified.</b> Each count depends on the offense MPD records. In 2025, how MPD classified some incidents became the subject of public reports and official reviews. This scorecard uses MPD's published data as it is. If recording changed, part of the recent drop in violent crime could reflect recording rather than fewer crimes. Grades compare each area with DC in the same years, so a change that applied citywide would affect them less than it affects the citywide trend.</li>
             <li><b>Homicide counts.</b> Homicides here come from the Crime Incidents data, counted by report date. They can differ from MPD's official yearly totals, which count deaths that are ruled homicides later. For example, this data shows 257 homicides in 2023, while the official total was 274.</li>
-            <li><b>Where people go, not just where they live.</b> Per district counts crime against the number of residents. Downtown, nightlife and shopping areas draw many visitors, so they rank high even when few people live there. Areas where property crime is at least 4 times the DC rate per district show a note on their scorecard.</li>
+            <li><b>Where people go, not just where they live.</b> Per district counts crime against the number of residents. Downtown, nightlife and shopping areas draw many visitors, so they rank high even when few people live there. See Areas with many visitors under How the Grades Work.</li>
             <li><b>Yearly charts start in 2016.</b> Every year is counted inside today's boundaries.</li>
             <li><b>Small numbers.</b> Small districts have few crimes, so one bad year can move their rank a lot. Check the trend chart before drawing conclusions.</li>
             <li><b>Where, not why.</b> Crime counts show where harm happens. Many things play a part, and the grades do not measure any of them.</li>
@@ -774,7 +768,6 @@
     const T = (t) => document.createTextNode(t);
     const ch = (a, c) => { const d = num(a), e = num(c); return d ? Math.round((e / d - 1) * 100) : 0; };
     L.style.background = ''; L.style.color = '';
-    document.getElementById('visitor-note').hidden = true;
     if (!r) { L.textContent = '—'; desc.textContent = ''; trd.textContent = ''; parts.replaceChildren(); return; }
     const tw = trendWin();
     if (S.level === 'city') {
@@ -794,12 +787,6 @@
     const lead = r.grade_sign === '+' ? 'Plus: improving faster than DC. ' : r.grade_sign === '-' ? 'Minus: getting worse compared with DC. ' : 'No sign: changing about as fast as DC. ';
     const c = (rowsOf('city') || [])[0] || {};
     trd.replaceChildren(T(lead + (tw ? 'Comparing ' + tw.recent + ' with the two years before (' + tw.prior + '), violent crimes went from ' : 'Comparing the last two years with the two before, violent crimes went from ')), b(fInt(num(r.violent_prev_2y))), T(' to '), b(fInt(num(r.violent_last_2y))), T(' ('), b(sgn(ch(r.violent_prev_2y, r.violent_last_2y))), T(') and all reported crimes from '), b(fInt(num(r.all_prev_2y))), T(' to '), b(fInt(num(r.all_last_2y))), T(' ('), b(sgn(ch(r.all_prev_2y, r.all_last_2y))), T('). DC overall: violent crime '), b(sgn(num(c.violent_2y_change_pct))), T(', all reported crime '), b(sgn(num(c.all_2y_change_pct))), T('.'));
-    const vn = document.getElementById('visitor-note');
-    vn.hidden = r.visitor_note !== '1';
-    if (!vn.hidden) {
-      const here = S.level === 'smd' ? 'this district has about 2,000 residents' : 'its districts have about 2,000 residents each';
-      document.getElementById('visitor-text').replaceChildren(T('Property crime here is '), b('about ' + Math.round(num(r.property_vs_dc)) + ' times'), T(' the DC rate per district. That much theft usually means stores, offices, hotels or nightlife that draw many shoppers, workers and visitors. Grades count all crime against residents, and ' + here + ', so the grade can run high where few people live. The crimes are real; this note only explains how the grade is figured.'));
-    }
     const items = [['Violent crime, per district (80%)', vsTxt(r.violent_vs_dc, 'DC')], ['Property crime, per district (20%)', vsTxt(r.property_vs_dc, 'DC')]];
     parts.replaceChildren(...items.map(([k, v]) => { const x = document.createElement('li'); const a = document.createElement('span'); a.textContent = k; const s = document.createElement('span'); s.textContent = v; x.append(a, s); return x; }));
   }
@@ -1010,6 +997,14 @@
         : el.dataset.field === 'data_through' ? new Date(v + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
         : /^[\d.]+$/.test(String(v)) ? fmtFor(el.dataset.field)(num(v)) : v;
     });
+    /* About tab: list the areas flagged as drawing many visitors (visitor_note = 1 in the data) */
+    const smdR = rowsOf('smd'), ancR = rowsOf('anc'), abv = document.getElementById('ab-visitors');
+    if (smdR && ancR && abv) {
+      const ds = smdR.filter((r) => r.visitor_note === '1').map((r) => r.smd), as = ancR.filter((r) => r.visitor_note === '1').map((r) => r.anc);
+      const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+      const parts = [ds.length ? (ds.length === 1 ? 'district ' : 'districts ') + list(ds) : '', as.length ? (as.length === 1 ? 'ANC ' : 'ANCs ') + list(as) : ''].filter(Boolean);
+      abv.textContent = parts.length ? parts.join(', plus ') : 'no areas';
+    }
     const tk = document.getElementById('tk-change');
     if (city) { const p = num(city[0].violent_2y_change_pct); tk.classList.remove('dash-skeleton'); tk.textContent = p < 0 ? 'fell ' + Math.abs(p) + '%' : p > 0 ? 'rose ' + p + '%' : 'held steady'; }
   }

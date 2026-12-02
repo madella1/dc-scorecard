@@ -58,9 +58,9 @@ def letter(s, t):
     return next(l for c, l in CUT if s <= c), ('+' if t <= 1 - SIGN else ('-' if t >= 1 + SIGN else ''))
 
 ORDER = 'ABCDF'
-# areas with property crime at least this many times the DC rate per district get a note on the page: that much
+# areas with property crime at least this many times the DC rate per district are listed on the About tab: that much
 # theft usually means stores, offices, hotels or nightlife drawing many visitors, while grades count crime against
-# residents. The note explains the grade; it does not change it.
+# residents. The flag explains grades; it does not change them.
 VISITOR_CUT = 4
 def grade_rows(rows, W):
     out = []
